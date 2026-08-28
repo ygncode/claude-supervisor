@@ -1,0 +1,26 @@
+{
+  "name": "claude-supervisor",
+  "version": "0.2.0",
+  "description": "Supervise multiple interactive Claude Code sessions running inside tmux",
+  "keywords": ["pi-package", "pi", "tmux", "supervisor", "claude-code"],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ygncode/claude-supervisor.git"
+  },
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-ai": "*",
+    "@earendil-works/pi-coding-agent": "*",
+    "@earendil-works/pi-tui": "*",
+    "typebox": "*"
+  },
+  "scripts": {
+    "test": "npx --yes tsx classifier.test.ts && npx --yes tsx lifecycle.test.ts"
+  },
+  "pi": {
+    "extensions": ["./index.ts"]
+  }
+}
