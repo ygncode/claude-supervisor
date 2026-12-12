@@ -89,6 +89,23 @@ Automatic close additionally preserves likely questions and requires a valid Cla
 
 Legacy cleanup is conservative: sessions must be unattached, look like Claude Code, be idle for at least ten minutes according to tmux activity, and show no permission prompt, likely question, sensitive request, or unresolved failure. The tool action is preview-only; the slash command shows the exact candidates, asks for confirmation, and rechecks every session before closing it.
 
+## Limit how many sessions it spawns
+
+By default there is no limit. To cap how many Claude Code sessions one supervisor can
+spawn, set `claudeSupervisor.maxSessions`:
+
+```json
+{
+  "claudeSupervisor": { "maxSessions": 4 }
+}
+```
+
+- **Everywhere:** put it in `~/.pi/agent/settings.json`.
+- **One project:** put it in that project's `.pi/settings.json`. This overrides
+  the global value.
+- Only live sessions this supervisor spawned count; closing one frees a slot.
+  Unset, `0` or anything other than a positive whole number means unlimited.
+
 ## Safety notes
 
 - `send` performs a fresh pane inspection. If a sensitive permission prompt is detected, it opens an interactive confirmation. Without UI confirmation, the send is rejected.

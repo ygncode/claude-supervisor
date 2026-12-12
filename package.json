@@ -2,7 +2,13 @@
   "name": "claude-supervisor",
   "version": "0.2.0",
   "description": "Supervise multiple interactive Claude Code sessions running inside tmux",
-  "keywords": ["pi-package", "pi", "tmux", "supervisor", "claude-code"],
+  "keywords": [
+    "pi-package",
+    "pi",
+    "tmux",
+    "supervisor",
+    "claude-code"
+  ],
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -18,9 +24,11 @@
     "typebox": "*"
   },
   "scripts": {
-    "test": "npx --yes tsx classifier.test.ts && npx --yes tsx lifecycle.test.ts"
+    "test": "npx --yes tsx classifier.test.ts && npx --yes tsx lifecycle.test.ts && npx --yes tsx limits.test.ts"
   },
   "pi": {
-    "extensions": ["./index.ts"]
+    "extensions": [
+      "./index.ts"
+    ]
   }
 }
