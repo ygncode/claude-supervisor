@@ -14,6 +14,9 @@ import {
   type SessionLifecycleInput,
 } from "./lifecycle";
 import { maxSessionsFromSettings, spawnLimitReason } from "./limits";
+import { trustKeys } from "./trust";
+
+const TRUST_WINDOW_MS = 30_000;
 
 const POLL_MS = 5_000;
 const STABLE_POLLS = 2;
@@ -528,7 +531,41 @@ export default function claudeSupervisor(pi: ExtensionAPI) {
     return `'${value.replaceAll("'", "'\\''")}'`;
   }
 
-  async function spawn(model: string | undefined, ctx: ExtensionContext, name?: string, dir?: string, effort?: string): Promise<string> {
+  // A managed session spawned in a linked git worktree (the kind /swarm and
+  // /workon create) gets its folder-trust dialog accepted automatically, so a
+  // first prompt passed at spawn starts without a manual step. Only a trust
+  // dialog is answered; every other prompt is left for the supervisor.
+  async function isLinkedWorktree(cwd: string): Promise<boolean> {
+    const result = await pi.exec("git", ["-C", cwd, "rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir"], { timeout: 4_000 });
+    if (result.code !== 0) return false;
+    const [gitDir, commonDir] = result.stdout.trim().split("\n");
+    return Boolean(gitDir && commonDir && gitDir !== commonDir);
+  }
+
+  async function acceptWorktreeTrust(session: string, cwd: string): Promise<void> {
+    if (!(await isLinkedWorktree(cwd))) return;
+    const deadline = Date.now() + TRUST_WINDOW_MS;
+    while (Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      const probe = await tmux(["capture-pane", "-p", "-t", session], 5_000);
+      if (probe.code !== 0) return;
+      const keys = trustKeys(probe.stdout);
+      if (keys) {
+        for (const key of keys) {
+          await tmux(["send-keys", "-t", session, key], 4_000);
+          await new Promise((resolve) => setTimeout(resolve, 150));
+        }
+        return;
+      }
+      const classification = classifyPane(probe.stdout);
+      // Stop only once the agent is working. An idle-looking frame can come
+      // before the dialog (Codex draws its banner first), so idle is not proof
+      // that no trust dialog is coming.
+      if (classification.status === "active") return;
+    }
+  }
+
+  async function spawn(model: string | undefined, ctx: ExtensionContext, name?: string, dir?: string, effort?: string, prompt?: string): Promise<string> {
     const selectedModel = model?.trim();
     const sessions = await listSessions();
     const suffix = (selectedModel || "agent").replace(/[^a-zA-Z0-9._-]/g, "-");
@@ -549,6 +586,8 @@ export default function claudeSupervisor(pi: ExtensionAPI) {
     const flags = ["--settings", settings];
     if (selectedModel) flags.push("--model", selectedModel);
     if (effort?.trim()) flags.push("--effort", effort.trim());
+    // The first prompt goes after --, so text starting with - is not read as a flag.
+    if (prompt?.trim()) flags.push("--", prompt.trim());
     const shell = `claude ${flags.map(shellQuote).join(" ")}`;
     const created = await tmux(["new-session", "-d", "-s", session, "-c", cwd, shell], 10_000);
     if (created.code !== 0) throw new Error(created.stderr || "tmux new-session failed");
@@ -561,6 +600,7 @@ export default function claudeSupervisor(pi: ExtensionAPI) {
     persist();
     startTimer();
     renderStatus(ctx);
+    void acceptWorktreeTrust(session, cwd).catch(() => undefined);
     return `Spawned managed Claude tmux session '${session}'${selectedModel ? ` (model ${selectedModel}` : " (default model"}${effort ? `, effort ${effort}` : ""}, cwd ${cwd}) and started supervising it. Completed clean-idle sessions auto-close after ${AUTO_CLOSE_MS / 60_000} minutes.`;
   }
 
@@ -694,7 +734,7 @@ export default function claudeSupervisor(pi: ExtensionAPI) {
     parameters: Type.Object({
       action: StringEnum(["list", "start", "status", "capture", "send", "close", "cleanup", "stop", "spawn"] as const),
       session: Type.Optional(Type.String({ description: "tmux session name; required for capture/send/close when multiple sessions are watched; stop without it stops all" })),
-      text: Type.Optional(Type.String({ description: "Text to send when action is send" })),
+      text: Type.Optional(Type.String({ description: "Text to send when action is send. With spawn, the first prompt the new session starts on, passed on its command line, so there is no idle wait and no separate send; it runs after any folder-trust prompt is accepted" })),
       model: Type.Optional(Type.String({ description: "Claude model alias or full model id for spawn; omit for the configured default" })),
       name: Type.Optional(Type.String({ description: "tmux session name for spawn (defaults to claude-<model>)" })),
       dir: Type.Optional(Type.String({ description: "Working directory for spawn (defaults to the current directory)" })),
@@ -762,7 +802,7 @@ export default function claudeSupervisor(pi: ExtensionAPI) {
           return { content: [{ type: "text", text: text.slice(0, 20_000) }], details: { candidates: preview.candidates.map((item) => item.name), protected: preview.protectedSessions.length, dryRun: true } };
         }
         case "spawn": {
-          const message = await spawn(params.model, ctx, params.name, params.dir, params.effort);
+          const message = await spawn(params.model, ctx, params.name, params.dir, params.effort, params.text);
           return { content: [{ type: "text", text: message }], details: { model: params.model ?? "default", session: params.name ?? `claude-${params.model ?? "agent"}`, watched: [...watched.keys()] } };
         }
         case "stop": {

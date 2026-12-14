@@ -24,7 +24,7 @@
     "typebox": "*"
   },
   "scripts": {
-    "test": "npx --yes tsx classifier.test.ts && npx --yes tsx lifecycle.test.ts && npx --yes tsx limits.test.ts"
+    "test": "npx --yes tsx classifier.test.ts && npx --yes tsx lifecycle.test.ts && npx --yes tsx limits.test.ts && npx --yes tsx trust.test.ts"
   },
   "pi": {
     "extensions": [

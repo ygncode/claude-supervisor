@@ -55,7 +55,7 @@ The agent-facing tool supports:
 - `status` — report state, ownership, attachment, failure, and auto-close information
 - `capture` — inspect recent output
 - `send` — submit a multiline response; sensitive permission prompts require interactive confirmation
-- `spawn` — start a supervisor-managed Claude Code session
+- `spawn` — start a supervisor-managed Claude Code session; pass `text` to give it a first prompt on its command line, so it starts working without waiting for idle and a separate `send`. When the spawn `dir` is a linked git worktree (as `/swarm` and `/workon` create), the supervisor accepts Claude Code's folder-trust dialog for it, so that first prompt runs without a manual step. It only ever answers a trust dialog, never a command permission prompt.
 - `close` — close one validated, idle managed session
 - `cleanup` — preview eligible legacy sessions without deleting anything
 - `stop` — stop one or all monitors without closing tmux sessions
