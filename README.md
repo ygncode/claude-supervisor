@@ -106,6 +106,24 @@ spawn, set `claudeSupervisor.maxSessions`:
 - Only live sessions this supervisor spawned count; closing one frees a slot.
   Unset, `0` or anything other than a positive whole number means unlimited.
 
+### Global limit across all supervisors
+
+By default at most 6 spawned agents run at once across the Pi, Claude Code, Codex and
+Antigravity supervisors together. To change that cap, set
+`supervisors.maxSessions`:
+
+```json
+{
+  "supervisors": { "maxSessions": 6 }
+}
+```
+
+It counts every supervisor-spawned session still running in tmux on this
+machine, whichever supervisor or Pi session spawned it. It applies on top of
+the per-supervisor limit: a spawn fails if either limit is reached. Sessions you
+started yourself do not count. The default is 6; set `0` to turn the global
+limit off. Run `/reload` after changing it.
+
 ## Safety notes
 
 - `send` performs a fresh pane inspection. If a sensitive permission prompt is detected, it opens an interactive confirmation. Without UI confirmation, the send is rejected.

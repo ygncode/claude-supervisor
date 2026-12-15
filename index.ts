@@ -13,7 +13,14 @@ import {
   settledAtFromSignal,
   type SessionLifecycleInput,
 } from "./lifecycle";
-import { maxSessionsFromSettings, spawnLimitReason } from "./limits";
+import {
+  globalMaxSessionsFromSettings,
+  globalSpawnLimitReason,
+  MANAGED_SESSIONS_FORMAT,
+  managedSessionsFromList,
+  maxSessionsFromSettings,
+  spawnLimitReason,
+} from "./limits";
 import { trustKeys } from "./trust";
 
 const TRUST_WINDOW_MS = 30_000;
@@ -580,6 +587,14 @@ export default function claudeSupervisor(pi: ExtensionAPI) {
     }
     const limitReason = spawnLimitReason(maxSessionsFromSettings(pi.getSettings()), mine);
     if (limitReason) throw new Error(limitReason);
+    // The global cap counts every supervisor's spawned sessions on this machine.
+    const globalLimit = globalMaxSessionsFromSettings(pi.getSettings());
+    if (globalLimit !== undefined) {
+      const listed = await tmux(["list-sessions", "-F", MANAGED_SESSIONS_FORMAT], 5_000);
+      const running = listed.code === 0 ? managedSessionsFromList(listed.stdout) : [];
+      const globalReason = globalSpawnLimitReason(globalLimit, running);
+      if (globalReason) throw new Error(globalReason);
+    }
     const cwd = dir?.trim() || ctx.cwd;
     const stopHook = 'if [ -n "$TMUX_PANE" ]; then tmux set-option -p -t "$TMUX_PANE" @claude_agent_settled "$(($(date +%s) * 1000)):stop"; fi';
     const settings = JSON.stringify({ hooks: { Stop: [{ hooks: [{ type: "command", command: stopHook }] }] } });
